@@ -8,7 +8,7 @@ function render(t){let el=boardFor(t);for(let i=0;i<54;i++){let cell=el.children
 function motion(t,moves,ms){let el=boardFor(t);for(let [from,to] of moves){let g=el.children[to]?.firstElementChild;if(!g)continue;let a=el.children[from].getBoundingClientRect(),b=el.children[to].getBoundingClientRect();g.animate([{transform:'translate('+(a.x-b.x)+'px,'+(a.y-b.y)+'px)'},{transform:'translate(0,0)'}],{duration:ms,easing:'ease-out'})}}
 function locked(t,i,now){return t.locks[i]>now||t.clears.has(i)}
 function popScore(m,delta){let arena=$('arena'),board=$('board'),rect=arena.getBoundingClientRect(),cells=[...m].map(i=>board.children[i]?.getBoundingClientRect()).filter(Boolean);if(!cells.length)return;let e=document.createElement('div');e.className='popscore';e.textContent='+'+delta;e.style.left=(cells.reduce((a,b)=>a+b.x+b.width/2,0)/cells.length-rect.x)+'px';e.style.top=(cells.reduce((a,b)=>a+b.y+b.height/2,0)/cells.length-rect.y)+'px';arena.append(e);setTimeout(()=>e.remove(),720)}
-function attack(n){let v=points(n);return v>=1600?2:v>=400?1:0}
+function attack(n){return Math.floor(points(n)/900)}
 function finishCombo(t,o,now){if(!t.streak)return 0;let sent=attack(t.streak),score=points(t.streak);if(sent>0){if(!o.pending)o.incomingSince=now;o.pending+=sent}t.streak=0;t.lastClear=-Infinity;if(t===p){$('status').textContent=sent?'COMBO FINISH！ '+score+'点 / '+sent+'列攻撃！':'COMBO FINISH！ '+score+'点';t.comboNoticeUntil=now+1000}return sent}
 function updateCombo(t,o,now){if(t.streak&&now-t.lastClear>=CLEAR_WINDOW)finishCombo(t,o,now)}
 function convertStack(t,r,now){for(let y=r;y>=0;y--){if(!t.a.slice(y*C,(y+1)*C).every(v=>v===7))break;if(!t.convert.has(y))t.convert.set(y,now+360)}}
