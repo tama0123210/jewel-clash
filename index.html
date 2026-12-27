@@ -18,8 +18,28 @@ header{width:min(92vw,calc(var(--play-width) + 72px))}
 #arena{margin-top:clamp(8px,3dvh,28px)}
 #warning{top:calc(-108px - clamp(8px,3dvh,28px))}
 @media(max-height:500px) and (orientation:landscape){main{--play-width:min(42vw,calc((100dvh - 160px)*.6));min-height:0;padding-top:4px}#arena{margin-top:0}#warning{top:-104px}}
-</style><main><h2>tamaジュエル</h2><header><div>YOU <div id=score>0</div><small id=clock>00:00</small><div><select id=level><option value=1800>初級</option><option value=1000 selected>中級</option><option value=500>上級</option><option value=260>最強</option><option value=45>最凶</option><option value=25>CPU無敵モード</option></select> <button id=start>開始</button></div></div><div>CPU <span id=cs>0</span><div id=cpu></div><div id=cpuIncoming></div><div id=cpuRaiseNotice>▲ せり上げ</div></div></header><div id=status>開始ボタンで対戦</div><div id=incomingAlert></div><div id=attackStats></div><div id=comboTrack><div id=comboFill></div><span id=comboInfo></span></div><div id=arena><div id=board></div><div id=warning><span>!</span><meter id=warnbar min=0 max=4000 value=0></meter></div><div id=attackPreview></div></div><small>NEXT</small><div id=nextwrap><div id=next></div><div id=riseTrack><div id=riseFill></div></div></div><button id=raise>▲ せり上げ</button><footer>マスをタップして右隣と交換・3個以上揃えよう</footer></main><div id="battleOverlay" role="dialog" aria-modal="true" aria-labelledby="battleTitle"><section id="battlePanel"><div id="battleLabel">tamaジュエル</div><h1 id="battleTitle">CPU対戦</h1><p id="battleMessage">難易度を選んでバトル開始！</p><select id="battleDifficulty" aria-label="CPUの難易度"><option value="1800">初級</option><option value="1000" selected>中級</option><option value="500">上級</option><option value="260">最強</option><option value="45">最凶（超高難易度・攻撃強化）</option><option value="25">CPU無敵モード（耐久戦）</option></select><div id="battleScores" hidden><div>あなた<strong id="resultPlayer">0</strong></div><div>CPU<strong id="resultCPU">0</strong></div></div><button id="battlePlay">ゲームスタート</button><button id="battleMenu" hidden>難易度選択に戻る</button><button id="installHome" type="button">＋ ホーム画面に追加</button><div id="installHelp" hidden role="status"></div></section></div><script>const R=9,C=6,colors=['','#f04475','#39b9ff','#ffdc46','#42dc91','#b66bff','#ff9b38','#cbd1df'],shapes=['','polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%)','circle(48%)','polygon(50% 0,100% 50%,50% 100%,0 50%)','polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)','polygon(50% 0,100% 95%,0 95%)','polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)','inset(3% round 8%)'];const $=x=>document.getElementById(x),rand=()=>1+Math.floor(Math.random()*6);let p,c,active=false,elapsed=0,lastRise=0,lastCpu=0,sel=-1,interval;function row(cols=C){return Array.from({length:cols},rand)}function make(C=6){let a=Array(R*C).fill(0);for(let i=R*C-5*C;i<a.length;i++){do{a[i]=rand()}while((i%C>1&&a[i]===a[i-1]&&a[i]===a[i-2])||(i>=2*C&&a[i]===a[i-C]&&a[i]===a[i-2*C]))}return{a,cols:C,next:row(C),score:0,pending:0,busy:false,locks:Array(R*C).fill(0),airUntil:Array(R*C).fill(0),clears:new Map(),convert:new Map(),danger:0,streak:0,lastClear:-Infinity}}function drawBoard(el,a,s=-1){el.innerHTML=a.map((v,i)=>`<div class="cell ${i===s?'sel':''}" data-i=${i}>${v?`<div class=gem style="--c:${colors[v]};--shape:${shapes[v]}"></div>`:''}</div>`).join('')}function draw(){drawBoard($('board'),p.a,sel);$('cpu').classList.toggle('extreme',c.cols===9);$('cpu').classList.remove('danger');drawBoard($('cpu'),c.a);drawBoard($('next'),p.next);setText('score',p.score);setText('cs',c.score);$('board').classList.toggle('danger',p.a.slice(0,12).some(Boolean));setText('clock',String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0'))}function matches(a){const C=a.length/R;let m=new Set;for(let i=0;i<a.length;i++){let v=a[i];if(!v||v===7)continue;for(let d of [1,C]){if(d===1&&i%C>C-3)continue;if(i+2*d<a.length&&a[i+d]===v&&a[i+2*d]===v){m.add(i);m.add(i+d);m.add(i+2*d)}}}return m}function gravity(a){const C=a.length/R;for(let x=0;x<C;x++){let v=[];for(let y=R-1;y>=0;y--)if(a[y*C+x])v.push(a[y*C+x]);for(let y=R-1;y>=0;y--)a[y*C+x]=v[R-1-y]||0}}function formatSurvival(seconds){seconds=Math.max(0,seconds);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')}
-function end(win){if(!active)return;if(win&&invincibleCPU(c)){rescueCPU(c);return;}active=false;jewelAnalytics.end();clearInterval(interval);$('status').textContent=win?'勝利！':'敗北…';$('resultPlayer').textContent=p.score.toLocaleString();$('resultCPU').textContent=c.score.toLocaleString();$('battleTitle').textContent=win?'勝利！':'敗北…';$('battleTitle').className=win?'win':'lose';$('battleLabel').textContent=win?'YOU WIN':'YOU LOSE';$('battleMessage').textContent=invincibleCPU(c)?'耐久時間 '+formatSurvival(Math.floor((performance.now()-(p.startedAt??performance.now()))/1000))+' / CPU無敵発動 '+(c.rescues||0)+'回':win?'CPUに勝利しました！':'CPUとの対戦に敗れました';$('battleDifficulty').hidden=true;$('battleScores').hidden=false;$('battleMenu').hidden=false;$('battlePlay').textContent='もう一度遊ぶ';$('battleOverlay').hidden=false}const CLEAR_WINDOW=2200,CLEAR_MS=430;
+
+/* Ver.60 Online ranking (Supabase): data lives outside GitHub Pages, survives updates */
+#rankOpen{width:100%;margin-top:14px;padding:12px 8px;border:1px solid #8fd8ff;border-radius:14px;background:linear-gradient(#2b4a7a,#1b2c4e);color:#eaf6ff;font-size:16px;box-shadow:0 4px 0 #12203c}
+#rankOpen:active{transform:translateY(3px);box-shadow:0 1px 0 #12203c}
+#rankBox{margin:14px 0 4px;padding:14px 12px;border:1px solid #4a5f8f;border-radius:16px;background:#101a35cc;text-align:left}
+#rankBox[hidden],#rankEntry[hidden]{display:none}
+#rankTitle{font-size:17px;text-align:center;margin-bottom:10px}
+#rankMode{width:100%;padding:10px;border-radius:10px;border:1px solid #465575;background:#10182c;color:white;font:inherit;margin-bottom:10px}
+.rankRow{display:flex;gap:8px;align-items:baseline;padding:6px 8px;border-bottom:1px solid #2d3650;font-variant-numeric:tabular-nums}
+.rankRow:last-child{border-bottom:0}
+.rankRow .no{width:2.2em;color:#ffe59b}
+.rankRow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rankRow.me{background:#6447bc55;border-radius:8px}
+#rankEntry{display:flex;gap:8px;margin-top:12px}
+#rankName{flex:1;min-width:0;padding:11px;border-radius:10px;border:1px solid #465575;background:#10182c;color:white;font:inherit}
+#rankSubmit{padding:11px 14px;border:1px solid #fff4b5;border-radius:10px;background:linear-gradient(#ffe59b,#d99c32);color:#392407;font:inherit;font-weight:700}
+#rankSubmit:disabled{opacity:.5}
+#rankList{max-height:220px;overflow:auto;-webkit-overflow-scrolling:touch}
+#rankName{user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#rankMsg{font-size:13px;color:#c8d6f5;text-align:center;margin-top:10px;min-height:18px;line-height:1.5}
+</style><main><h2>tamaジュエル</h2><header><div>YOU <div id=score>0</div><small id=clock>00:00</small><div><select id=level><option value=1800>初級</option><option value=1000 selected>中級</option><option value=500>上級</option><option value=260>最強</option><option value=45>最凶</option><option value=25>CPU無敵モード</option></select> <button id=start>開始</button></div></div><div>CPU <span id=cs>0</span><div id=cpu></div><div id=cpuIncoming></div><div id=cpuRaiseNotice>▲ せり上げ</div></div></header><div id=status>開始ボタンで対戦</div><div id=incomingAlert></div><div id=attackStats></div><div id=comboTrack><div id=comboFill></div><span id=comboInfo></span></div><div id=arena><div id=board></div><div id=warning><span>!</span><meter id=warnbar min=0 max=4000 value=0></meter></div><div id=attackPreview></div></div><small>NEXT</small><div id=nextwrap><div id=next></div><div id=riseTrack><div id=riseFill></div></div></div><button id=raise>▲ せり上げ</button><footer>マスをタップして右隣と交換・3個以上揃えよう</footer></main><div id="battleOverlay" role="dialog" aria-modal="true" aria-labelledby="battleTitle"><section id="battlePanel"><div id="battleLabel">tamaジュエル</div><h1 id="battleTitle">CPU対戦</h1><p id="battleMessage">難易度を選んでバトル開始！</p><select id="battleDifficulty" aria-label="CPUの難易度"><option value="1800">初級</option><option value="1000" selected>中級</option><option value="500">上級</option><option value="260">最強</option><option value="45">最凶（超高難易度・攻撃強化）</option><option value="25">CPU無敵モード（耐久戦）</option></select><div id="battleScores" hidden><div>あなた<strong id="resultPlayer">0</strong></div><div>CPU<strong id="resultCPU">0</strong></div></div><div id="rankBox" hidden><div id="rankTitle">🏆 ランキング TOP20</div><select id="rankMode" aria-label="ランキングの難易度"><option value="1800">初級</option><option value="1000">中級</option><option value="500">上級</option><option value="260">最強</option><option value="45">最凶</option><option value="25">CPU無敵モード</option></select><div id="rankList"></div><div id="rankEntry" hidden><input id="rankName" maxlength="10" placeholder="名前（10文字まで）" autocomplete="off"><button id="rankSubmit" type="button">スコアを登録</button></div><div id="rankMsg" role="status"></div></div><button id="battlePlay">ゲームスタート</button><button id="battleMenu" hidden>難易度選択に戻る</button><button id="rankOpen" type="button">🏆 ランキングを見る</button><button id="installHome" type="button">＋ ホーム画面に追加</button><div id="installHelp" hidden role="status"></div></section></div><script>const R=9,C=6,colors=['','#f04475','#39b9ff','#ffdc46','#42dc91','#b66bff','#ff9b38','#cbd1df'],shapes=['','polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%)','circle(48%)','polygon(50% 0,100% 50%,50% 100%,0 50%)','polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)','polygon(50% 0,100% 95%,0 95%)','polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)','inset(3% round 8%)'];const $=x=>document.getElementById(x),rand=()=>1+Math.floor(Math.random()*6);let p,c,active=false,elapsed=0,lastRise=0,lastCpu=0,sel=-1,interval;function row(cols=C){return Array.from({length:cols},rand)}function make(C=6){let a=Array(R*C).fill(0);for(let i=R*C-5*C;i<a.length;i++){do{a[i]=rand()}while((i%C>1&&a[i]===a[i-1]&&a[i]===a[i-2])||(i>=2*C&&a[i]===a[i-C]&&a[i]===a[i-2*C]))}return{a,cols:C,next:row(C),score:0,pending:0,busy:false,locks:Array(R*C).fill(0),airUntil:Array(R*C).fill(0),clears:new Map(),convert:new Map(),danger:0,streak:0,lastClear:-Infinity}}function drawBoard(el,a,s=-1){el.innerHTML=a.map((v,i)=>`<div class="cell ${i===s?'sel':''}" data-i=${i}>${v?`<div class=gem style="--c:${colors[v]};--shape:${shapes[v]}"></div>`:''}</div>`).join('')}function draw(){drawBoard($('board'),p.a,sel);$('cpu').classList.toggle('extreme',c.cols===9);$('cpu').classList.remove('danger');drawBoard($('cpu'),c.a);drawBoard($('next'),p.next);setText('score',p.score);setText('cs',c.score);$('board').classList.toggle('danger',p.a.slice(0,12).some(Boolean));setText('clock',String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0'))}function matches(a){const C=a.length/R;let m=new Set;for(let i=0;i<a.length;i++){let v=a[i];if(!v||v===7)continue;for(let d of [1,C]){if(d===1&&i%C>C-3)continue;if(i+2*d<a.length&&a[i+d]===v&&a[i+2*d]===v){m.add(i);m.add(i+d);m.add(i+2*d)}}}return m}function gravity(a){const C=a.length/R;for(let x=0;x<C;x++){let v=[];for(let y=R-1;y>=0;y--)if(a[y*C+x])v.push(a[y*C+x]);for(let y=R-1;y>=0;y--)a[y*C+x]=v[R-1-y]||0}}function formatSurvival(seconds){seconds=Math.max(0,seconds);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')}
+function end(win){if(!active)return;if(win&&invincibleCPU(c)){rescueCPU(c);return;}active=false;jewelAnalytics.end();clearInterval(interval);$('status').textContent=win?'勝利！':'敗北…';$('resultPlayer').textContent=p.score.toLocaleString();$('resultCPU').textContent=c.score.toLocaleString();$('battleTitle').textContent=win?'勝利！':'敗北…';$('battleTitle').className=win?'win':'lose';$('battleLabel').textContent=win?'YOU WIN':'YOU LOSE';$('battleMessage').textContent=invincibleCPU(c)?'耐久時間 '+formatSurvival(Math.floor((performance.now()-(p.startedAt??performance.now()))/1000))+' / CPU無敵発動 '+(c.rescues||0)+'回':win?'CPUに勝利しました！':'CPUとの対戦に敗れました';$('battleDifficulty').hidden=true;$('battleScores').hidden=false;$('battleMenu').hidden=false;$('battlePlay').textContent='もう一度遊ぶ';$('battleOverlay').hidden=false;jewelRanking.gameEnd(p.score,cpuLevel(),Math.floor((performance.now()-(p.startedAt??performance.now()))/1000))}const CLEAR_WINDOW=2200,CLEAR_MS=430;
 function points(n){return n>=3?100+(n-3)*300:0}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let generation=0;
 const DANGER_MS=4000,EXTREME_DANGER_MS=10000,EXTREME_LEVEL=25,INVINCIBLE_PENDING_CAP=9;function isNightmareLevel(level){return level===45||level===EXTREME_LEVEL}function cpuLevel(){return c?.level??Number($('level').value)}function stockLimit(n){return Math.ceil(n*(c?.cols||6)/6)}
@@ -222,7 +242,7 @@ function nightmareRaise(now){const C=c.cols;
 function strongestCPU(level=45){const C=c.cols;if(isNightmareLevel(level)){nightmareCPU();return;}let now=performance.now(),danger=c.a.slice(0,C).some(Boolean);let base=c.a.map((v,i)=>c.clears.has(i)?0:v);let hasGarbage=base.includes(7),weight=level===45?1500:950;let memo=new Map(),thirdMemo=new Map(),nextMemo=new Map();function evaluate(a,i){let key=a.join('')+':'+i;let v=memo.get(key);if(!v){let q=simMove(a,i);v={q,v:simValue(q)+q.gar*weight};memo.set(key,v)}return v}function nextChoices(a){let key=a.join('');if(!nextMemo.has(key))nextMemo.set(key,legalMoves(a).map(i=>evaluate(a,i)).sort((a,b)=>b.v-a.v).slice(0,5));return nextMemo.get(key)}function thirdValue(a){let key=a.join('');if(!thirdMemo.has(key)){let v=-boardRisk(a);for(let j of legalMoves(a))v=Math.max(v,evaluate(a,j).v);thirdMemo.set(key,v)}return thirdMemo.get(key)}let choices=legalMoves(c.a).filter(i=>!locked(c,i,now)&&!locked(c,i+1,now)).map(i=>{return {i,...evaluate(base,i)}}).sort((a,b)=>b.v-a.v);if(!choices.length)return;let best=null;for(let z of choices.slice(0,level===45?12:8)){let next=nextChoices(z.q.b);let future=-boardRisk(z.q.b);for(let n of next){let third=level===45?thirdValue(n.q.b):0;future=Math.max(future,n.v+.45*third)}let v=z.v+.72*future+(danger?z.q.total*22+z.q.gar*90:0)-(c.lastSwap===z.i&&!z.q.total?45:0)-(!z.q.total?cpuRepeatPenalty(z.q.b):0);if(!best||v>best.v)best={i:z.i,v,q:z.q}}
 if(best){rememberCPUBoard();swap(c,best.i,best.i+1,p);c.lastSwap=best.i}}
 function cpuRaise(level,now=performance.now()){const C=c.cols;if(isNightmareLevel(level))return nightmareRaise(now);if(level>260)return false;let jewelCount=c.a.reduce((n,v,i)=>n+(v>0&&v<7&&!c.clears.has(i)?1:0),0),forced=level===45&&jewelCount<=30;if(c.a.slice(0,C).some(Boolean)){c.raiseRequested=0;return false}if(now-(c.aiRaise||0)<(level===45?200:500))return false;if(level===45&&c.a.includes(7)){if(c.clears.size||c.convert.size||c.locks.some(x=>x>now))return false;let normal=c.a.filter(v=>v>0&&v<7).length;if(normal>=3&&(c.whiteRoute||!(c.whiteNoRoute&&now-(c.whitePlanAt||0)<1000))){c.raiseRequested=0;return false}forced=true;}if(c.pending&&!forced){c.raiseRequested=0;return false}if(!c.raiseRequested)c.raiseRequested=now;if(c.clears.size||c.convert.size||c.locks.some(x=>x>now)){if(!forced&&now-c.raiseRequested>900){c.raiseRequested=0;c.aiRaise=now;return false}return true}if(!forced&&c.a.includes(7)){let canBreak=legalMoves(c.a).some(i=>simMove(c.a,i).gar>0);if(canBreak||(level===45&&c.a.filter(v=>v>0&&v<7).length>=12)){c.raiseRequested=0;return false}}if(level===45&&!c.a.includes(7)&&jewelCount>30){c.raiseRequested=0;return false}let n=rise(c,p,level===45?1:2);if(n&&level===45){c.whiteRoute=null;c.whiteNoRoute=false;c.whitePlanAt=0}c.aiRaise=now;c.raiseRequested=0;if(!n)return false;c.manualRaises=(c.manualRaises||0)+n;$('cpuRaiseNotice').textContent=forced?'▲ 強制せり上げ（'+jewelCount+'個）':'▲ '+n+'段せり上げ';$('cpuRaiseNotice').style.opacity='1';c.raiseNoticeUntil=now+650;return true}
-function cpuMove(){const C=c.cols;let level=cpuLevel();if(level<=260){strongestCPU(level);return;}let best=-1,bscore=-Infinity;for(let i=0;i<c.a.length;i++){if(i%C===C-1||locked(c,i,performance.now())||locked(c,i+1,performance.now())||c.a[i]===7||c.a[i+1]===7||c.a[i]===c.a[i+1])continue;let q=simMove(c.a,i);let score=q.total*30+q.gar*130-boardRisk(q.b)*.3+Math.random()*4;if(c.lastSwap===i&&q.total===0)score-=35;if(!q.total)score-=cpuRepeatPenalty(q.b);if(score>bscore){best=i;bscore=score}}if(best>=0){rememberCPUBoard();swap(c,best,best+1,p);c.lastSwap=best}}$('board').onpointerdown=e=>{if(!active)return;let i=Number(e.target.closest('.cell')?.dataset.i);if(!Number.isFinite(i)||i%C===C-1)return;e.preventDefault();swap(p,i,i+1,c)};$('raise').onpointerdown=e=>{if(active){e.preventDefault();rise(p,c)}};$('start').onclick=()=>{$('battleOverlay').hidden=true;generation++;p=make();let selectedLevel=Number($('level').value);c=make(selectedLevel===EXTREME_LEVEL?9:6);c.level=selectedLevel;elapsed=0;sel=-1;active=true;lastRise=lastCpu=performance.now();c.aiRaise=lastCpu;let began=performance.now(),tick=began;p.startedAt=began;$('warning').style.display='none';document.body.classList.remove('panic');setHTML('attackPreview','');$('status').textContent='BATTLE START!';$('comboTrack').style.visibility='hidden';$('comboFill').style.width='0%';$('start').textContent='リセット';clearInterval(interval);interval=setInterval(()=>{if(!active)return;let now=performance.now(),dt=Math.min(100,now-tick);tick=now;updateCombo(p,c,now);updateCombo(c,p,now);process(p,c,now);process(c,p,now);garbage(p,now);garbage(c,now);danger(p,dt);if(active)danger(c,dt);if(!active)return;setHTML('attackPreview',p.pending?'NEXT'+'<i></i>'.repeat(Math.min(8,p.pending)):'');$('riseFill').style.height=Math.min(100,(now-lastRise)/Math.max(6500,12000-elapsed*15)*100)+'%';if(p.cpuAttackNoticeUntil>now){setText('incomingAlert',p.cpuAttackNotice)}else{setText('incomingAlert','')}setText('attackStats','CPU攻撃 '+(c.sent||0)+'本 / 到着 '+(p.received||0)+'本 / 待機 '+p.pending+'本');if(!p.streak&&p.comboNoticeUntil&&now>=p.comboNoticeUntil){p.comboNoticeUntil=0;$('status').textContent='';}let remain=p.streak?Math.max(0,1-(now-p.lastClear)/CLEAR_WINDOW):0;$('comboFill').style.width=(remain*100)+'%';$('comboTrack').style.visibility=p.streak?'visible':'hidden';setText('comboInfo',p.streak?'攻撃予定 '+attack(p.streak)+'列':'');elapsed=Math.floor((now-began)/1000);setText('clock',String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0'));let lv=cpuLevel();if(now>=(c.raiseNoticeUntil||0))$('cpuRaiseNotice').style.opacity='0';setText('cpuIncoming',c.pending?'攻撃予告 '+c.pending+'列':'');let raised=cpuRaise(lv,now);if(raised)lastCpu=now;else if(now-lastCpu>lv){lastCpu=now;cpuMove()}if(now-lastRise>Math.max(6500,12000-elapsed*15)){lastRise=now;rise(p,c);if(active&&lv>260)rise(c,p)}},25);draw();render(p);render(c);jewelAnalytics.start(selectedLevel)};$('battleDifficulty').onchange=()=>{$('battleMessage').textContent=Number($('battleDifficulty').value)===EXTREME_LEVEL?'CPUは絶対に負けない。何秒生き残れるか挑戦！':'難易度を選んでバトル開始！'};$('battlePlay').onclick=()=>{$('level').value=$('battleDifficulty').value;$('start').click()};$('battleMenu').onclick=()=>{$('battleTitle').textContent='CPU対戦';$('battleTitle').className='';$('battleLabel').textContent='tamaジュエル';$('battleMessage').textContent=Number($('battleDifficulty').value)===EXTREME_LEVEL?'CPUは絶対に負けない。何秒生き残れるか挑戦！':'難易度を選んでバトル開始！';$('battleDifficulty').hidden=false;$('battleScores').hidden=true;$('battleMenu').hidden=true;$('battlePlay').textContent='ゲームスタート'};p=make();c=make();draw();
+function cpuMove(){const C=c.cols;let level=cpuLevel();if(level<=260){strongestCPU(level);return;}let best=-1,bscore=-Infinity;for(let i=0;i<c.a.length;i++){if(i%C===C-1||locked(c,i,performance.now())||locked(c,i+1,performance.now())||c.a[i]===7||c.a[i+1]===7||c.a[i]===c.a[i+1])continue;let q=simMove(c.a,i);let score=q.total*30+q.gar*130-boardRisk(q.b)*.3+Math.random()*4;if(c.lastSwap===i&&q.total===0)score-=35;if(!q.total)score-=cpuRepeatPenalty(q.b);if(score>bscore){best=i;bscore=score}}if(best>=0){rememberCPUBoard();swap(c,best,best+1,p);c.lastSwap=best}}$('board').onpointerdown=e=>{if(!active)return;let i=Number(e.target.closest('.cell')?.dataset.i);if(!Number.isFinite(i)||i%C===C-1)return;e.preventDefault();swap(p,i,i+1,c)};$('raise').onpointerdown=e=>{if(active){e.preventDefault();rise(p,c)}};$('start').onclick=()=>{$('battleOverlay').hidden=true;generation++;p=make();let selectedLevel=Number($('level').value);c=make(selectedLevel===EXTREME_LEVEL?9:6);c.level=selectedLevel;elapsed=0;sel=-1;active=true;lastRise=lastCpu=performance.now();c.aiRaise=lastCpu;let began=performance.now(),tick=began;p.startedAt=began;$('warning').style.display='none';document.body.classList.remove('panic');setHTML('attackPreview','');$('status').textContent='BATTLE START!';$('comboTrack').style.visibility='hidden';$('comboFill').style.width='0%';$('start').textContent='リセット';clearInterval(interval);interval=setInterval(()=>{if(!active)return;let now=performance.now(),dt=Math.min(100,now-tick);tick=now;updateCombo(p,c,now);updateCombo(c,p,now);process(p,c,now);process(c,p,now);garbage(p,now);garbage(c,now);danger(p,dt);if(active)danger(c,dt);if(!active)return;setHTML('attackPreview',p.pending?'NEXT'+'<i></i>'.repeat(Math.min(8,p.pending)):'');$('riseFill').style.height=Math.min(100,(now-lastRise)/Math.max(6500,12000-elapsed*15)*100)+'%';if(p.cpuAttackNoticeUntil>now){setText('incomingAlert',p.cpuAttackNotice)}else{setText('incomingAlert','')}setText('attackStats','CPU攻撃 '+(c.sent||0)+'本 / 到着 '+(p.received||0)+'本 / 待機 '+p.pending+'本');if(!p.streak&&p.comboNoticeUntil&&now>=p.comboNoticeUntil){p.comboNoticeUntil=0;$('status').textContent='';}let remain=p.streak?Math.max(0,1-(now-p.lastClear)/CLEAR_WINDOW):0;$('comboFill').style.width=(remain*100)+'%';$('comboTrack').style.visibility=p.streak?'visible':'hidden';setText('comboInfo',p.streak?'攻撃予定 '+attack(p.streak)+'列':'');elapsed=Math.floor((now-began)/1000);setText('clock',String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0'));let lv=cpuLevel();if(now>=(c.raiseNoticeUntil||0))$('cpuRaiseNotice').style.opacity='0';setText('cpuIncoming',c.pending?'攻撃予告 '+c.pending+'列':'');let raised=cpuRaise(lv,now);if(raised)lastCpu=now;else if(now-lastCpu>lv){lastCpu=now;cpuMove()}if(now-lastRise>Math.max(6500,12000-elapsed*15)){lastRise=now;rise(p,c);if(active&&lv>260)rise(c,p)}},25);draw();render(p);render(c);jewelAnalytics.start(selectedLevel)};$('battleDifficulty').onchange=()=>{$('battleMessage').textContent=Number($('battleDifficulty').value)===EXTREME_LEVEL?'CPUは絶対に負けない。何秒生き残れるか挑戦！':'難易度を選んでバトル開始！'};$('battlePlay').onclick=()=>{$('level').value=$('battleDifficulty').value;$('start').click()};$('battleMenu').onclick=()=>{$('battleTitle').textContent='CPU対戦';$('battleTitle').className='';$('battleLabel').textContent='tamaジュエル';$('battleMessage').textContent=Number($('battleDifficulty').value)===EXTREME_LEVEL?'CPUは絶対に負けない。何秒生き残れるか挑戦！':'難易度を選んでバトル開始！';$('battleDifficulty').hidden=false;$('battleScores').hidden=true;$('battleMenu').hidden=true;$('battlePlay').textContent='ゲームスタート';jewelRanking.toMenu()};p=make();c=make();draw();
 
 // Optional analytics: never awaited by the game and never surfaces errors to players.
 const jewelAnalytics=(()=>{
@@ -240,6 +260,101 @@ const jewelAnalytics=(()=>{
   function start(mode){try{end();session={id:uuid(),browser:browserId(),seq:0,mode};lastPulse=Date.now();post(session,'start');timer=setInterval(pulse,30000)}catch(e){}}
   try{document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pulse(true)});window.addEventListener('pagehide',e=>{if(!e.persisted)end()})}catch(e){}
   return {start,end};
+})();
+
+// Ver.60 Online ranking: scores are stored in Supabase (same project as analytics),
+// separate from GitHub Pages, so game updates never erase them. All failures are
+// soft: the game stays fully playable if the ranking cannot be reached.
+const jewelRanking=(()=>{
+  const base="https://nfazctupyrfqqkhsidij.supabase.co/rest/v1/jewel_ranking",
+        key="sb_publishable_ZXzizV4WOGv__OxhC3QUhQ_clex38oT",
+        modes={1800:'初級',1000:'中級',500:'上級',260:'最強',45:'最凶',25:'CPU無敵モード'};
+  let pending=null,submitted=false,myMark=null,loadSeq=0;
+  const box=()=>$('rankBox'),msg=t=>{$('rankMsg').textContent=t||''};
+  function validScore(score,seconds){
+    return Number.isInteger(score)&&score>=0&&score<=9999999
+      &&Number.isInteger(seconds)&&seconds>=0&&seconds<=86400
+      &&score<=10000+seconds*3000;
+  }
+  function cleanName(v){
+    const n=String(v||'').replace(/[<>&"'`\u0000-\u001f]/g,'').trim().slice(0,10);
+    return n||'ななし';
+  }
+  async function req(url,opts={}){
+    const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),7000);
+    try{
+      const res=await fetch(url,{...opts,signal:ctrl.signal,cache:'no-store',
+        headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',...(opts.headers||{})}});
+      if(!res.ok)throw Error('http '+res.status);
+      return res;
+    }finally{clearTimeout(timeout)}
+  }
+  async function load(mode){
+    const seq=++loadSeq,list=$('rankList');
+    list.textContent='';msg('読み込み中…');
+    try{
+      const res=await req(base+'?select=name,score,seconds&mode=eq.'+mode+'&order=score.desc,created_at.asc&limit=20');
+      const rows=await res.json();
+      if(seq!==loadSeq)return;
+      if(!Array.isArray(rows)||!rows.length){msg('まだ記録がありません。最初の記録を作ろう！');return}
+      rows.forEach((r,i)=>{
+        const row=document.createElement('div');row.className='rankRow';
+        if(myMark&&r.name===myMark.name&&r.score===myMark.score&&mode===myMark.mode){row.classList.add('me');myMark=null}
+        const no=document.createElement('span');no.className='no';no.textContent=(i+1)+'位';
+        const nm=document.createElement('span');nm.className='nm';nm.textContent=r.name;
+        const sc=document.createElement('strong');sc.textContent=Number(r.score).toLocaleString()+'点';
+        row.append(no,nm,sc);list.append(row);
+      });
+      msg('');
+    }catch(e){
+      if(seq!==loadSeq)return;
+      msg('ランキングに接続できませんでした。通信環境を確認するか、少し待ってからもう一度開いてみてください。');
+    }
+  }
+  function show(mode){
+    box().hidden=false;
+    if(mode&&modes[mode])$('rankMode').value=String(mode);
+    load(Number($('rankMode').value));
+  }
+  function gameEnd(score,mode,seconds){
+    pending={score,mode,seconds};submitted=false;myMark=null;
+    try{$('rankName').value=localStorage.getItem('tama_jewel_rank_name')||''}catch(e){}
+    $('rankEntry').hidden=false;
+    $('rankSubmit').disabled=false;
+    $('rankSubmit').textContent='スコアを登録';
+    show(mode);
+  }
+  function toMenu(){
+    pending=null;$('rankEntry').hidden=true;
+  }
+  async function submit(){
+    if(!pending||submitted)return;
+    const {score,mode,seconds}=pending;
+    if(!validScore(score,seconds)){msg('このスコアは登録できませんでした。');return}
+    const name=cleanName($('rankName').value);
+    $('rankName').value=name;
+    try{localStorage.setItem('tama_jewel_rank_name',name)}catch(e){}
+    const btn=$('rankSubmit');btn.disabled=true;btn.textContent='登録中…';
+    try{
+      await req(base,{method:'POST',headers:{Prefer:'return=minimal'},
+        body:JSON.stringify({name,score,mode,seconds})});
+      submitted=true;myMark={name,score,mode};
+      btn.textContent='登録しました！';
+      $('rankMode').value=String(mode);
+      await load(mode);
+      if(!$('rankMsg').textContent)msg('登録しました！（'+modes[mode]+'）');
+    }catch(e){
+      btn.disabled=false;btn.textContent='スコアを登録';
+      msg('登録できませんでした。通信環境を確認して、もう一度押してみてください。');
+    }
+  }
+  $('rankOpen').onclick=()=>{
+    if(box().hidden){$('rankEntry').hidden=!pending||submitted;show(Number($('battleDifficulty').value))}
+    else box().hidden=true;
+  };
+  $('rankMode').onchange=()=>load(Number($('rankMode').value));
+  $('rankSubmit').onclick=submit;
+  return {gameEnd,toMenu};
 })();
 
 let deferredInstall=null;const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
